@@ -1,0 +1,223 @@
+{
+  "name": "Automated KYB/KYC Global Sanctions Screening (OFAC, UN, EU, UK, US CSL, KR)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "screen-counterparty",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook (New Counterparty)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/regops~global-sanctions-screening-mcp/run-sync-get-dataset-items",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "token",
+              "value": "={{ $env.APIFY_API_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ queries: [{ id: $json.body.id || 'req-001', name: $json.body.name || '', entityType: $json.body.entityType || 'any', country: $json.body.country || undefined, dob: $json.body.dob || undefined }], threshold: 82, excludeUsCslSdnOverlap: true, includeKoreanRomanization: true }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "apify-sanctions-call",
+      "name": "Screen via Global Sanctions Actor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [500, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "match-check",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "POTENTIAL_MATCH",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-potential-match",
+      "name": "Potential Match Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [760, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "action",
+              "value": "HOLD_FOR_COMPLIANCE_REVIEW",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "queriedName",
+              "value": "={{ $json.queriedName }}",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "topScore",
+              "value": "={{ $json.topScore }}",
+              "type": "number"
+            },
+            {
+              "id": "a4",
+              "name": "topMatchSource",
+              "value": "={{ $json.topMatchSource }}",
+              "type": "string"
+            },
+            {
+              "id": "a5",
+              "name": "topMatchName",
+              "value": "={{ $json.topMatchName }}",
+              "type": "string"
+            },
+            {
+              "id": "a6",
+              "name": "snapshotVersion",
+              "value": "={{ $json.audit.snapshotVersion }}",
+              "type": "string"
+            },
+            {
+              "id": "a7",
+              "name": "screenedAtUtc",
+              "value": "={{ $json.screenedAtUtc }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "escalate-review",
+      "name": "Flag for Compliance Review",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1020, 200]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b1",
+              "name": "action",
+              "value": "LOG_NO_MATCH_ABOVE_THRESHOLD",
+              "type": "string"
+            },
+            {
+              "id": "b2",
+              "name": "queriedName",
+              "value": "={{ $json.queriedName }}",
+              "type": "string"
+            },
+            {
+              "id": "b3",
+              "name": "status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "b4",
+              "name": "snapshotVersion",
+              "value": "={{ $json.audit.snapshotVersion }}",
+              "type": "string"
+            },
+            {
+              "id": "b5",
+              "name": "snapshotSha256",
+              "value": "={{ $json.audit.snapshotSha256 }}",
+              "type": "string"
+            },
+            {
+              "id": "b6",
+              "name": "screenedAtUtc",
+              "value": "={{ $json.screenedAtUtc }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "log-audit-record",
+      "name": "Log Screening Audit Record",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1020, 400]
+    }
+  ],
+  "connections": {
+    "Webhook (New Counterparty)": {
+      "main": [
+        [
+          {
+            "node": "Screen via Global Sanctions Actor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Screen via Global Sanctions Actor": {
+      "main": [
+        [
+          {
+            "node": "Potential Match Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Potential Match Found?": {
+      "main": [
+        [
+          {
+            "node": "Flag for Compliance Review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Screening Audit Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

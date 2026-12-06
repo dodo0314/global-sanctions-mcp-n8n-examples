@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "global-sanctions-screener": {
+      "type": "http",
+      "url": "https://mcp.apify.com/?tools=regops/global-sanctions-screening-mcp"
+    }
+  }
+}

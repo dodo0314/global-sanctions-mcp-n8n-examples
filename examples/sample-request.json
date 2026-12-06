@@ -1,0 +1,25 @@
+{
+  "queries": [
+    {
+      "id": "vendor-001",
+      "name": "Megvii Technology",
+      "entityType": "entity",
+      "country": "CN"
+    },
+    {
+      "id": "cust-002",
+      "name": "Lee Pyong Chol",
+      "entityType": "individual",
+      "country": "KP"
+    },
+    {
+      "id": "kr-003",
+      "name": "윤호진",
+      "entityType": "individual"
+    }
+  ],
+  "sources": ["ofac_sdn", "un", "eu_sanctions", "uk_sanctions", "us_csl", "kr_fsc"],
+  "threshold": 82,
+  "excludeUsCslSdnOverlap": true,
+  "includeKoreanRomanization": true
+}
